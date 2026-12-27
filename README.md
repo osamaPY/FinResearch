@@ -3,8 +3,8 @@
 Small Python tools for grounding financial numbers in SEC filings. The package
 reads SEC XBRL company facts JSON, selects facts as they were known on a given
 date so a later amendment does not leak into an earlier snapshot, turns filing
-HTML into plain text with Item sections, and locates quoted citations in that
-text.
+HTML into plain text with Item sections, locates quoted citations in that text,
+and checks an extracted claim (a metric value plus its quote) against both.
 
 ## What it does
 
@@ -28,13 +28,18 @@ text.
   returns a `QuoteLocation(start, end, line)` or `None`. Whitespace is
   collapsed, so line wraps and extra spaces do not break a match; case and
   punctuation must match. The first occurrence is returned.
+- `verify_claim(facts, text, claim, as_of=...)` checks a `Claim` (concept,
+  period, value, quote) against the point-in-time XBRL fact and the filing
+  text. Use `start=None` for instant facts such as balance sheet balances.
+  The result is a `ClaimCheck` with the matched `Fact`, the `QuoteLocation`,
+  and a tuple of problems; `ok` is true when there are none.
 
 ## Install
 
 Python 3.10+, no runtime dependencies.
 
 ```powershell
-pip install "finresearch @ git+https://github.com/osamaPY/FinResearch.git@v0.2.0"
+pip install "finresearch @ git+https://github.com/osamaPY/FinResearch.git@v0.3.0"
 ```
 
 For development:
@@ -55,7 +60,14 @@ python examples/demo.py
 import json
 from pathlib import Path
 
-from finresearch import facts_as_of, find_fact, load_companyfacts, split_sections
+from finresearch import (
+    Claim,
+    facts_as_of,
+    find_fact,
+    load_companyfacts,
+    split_sections,
+    verify_claim,
+)
 
 data = json.loads(Path("examples/companyfacts.json").read_text(encoding="utf-8"))
 facts = load_companyfacts(data)
@@ -81,6 +93,16 @@ for section in split_sections(filing):
     print(section.item, section.title, len(section.text))
 # 7 MANAGEMENT'S DISCUSSION AND ANALYSIS 237
 # 1A RISK FACTORS 130
+
+claim = Claim(
+    concept="Revenues",
+    start="2022-01-01",
+    end="2022-12-31",
+    value=940_000_000,
+    quote="Revenue for fiscal 2022 was restated from $950 million to $940 million.",
+)
+check = verify_claim(facts, filing, claim, as_of="2023-06-01")
+print(check.ok, check.fact.form, check.quote_location.line)  # True 10-K/A 7
 ```
 
 `python examples/demo.py` prints:
@@ -95,7 +117,24 @@ quote found on line 9 at offset 320
 paraphrased quote: None
 sections: Item 7 (MANAGEMENT'S DISCUSSION AND ANALYSIS), Item 1A (RISK FACTORS)
 quote inside Item 7: True
+claim grounded: True, quote on line 7
+stale claim: False (value 950000000 does not match reported value 940000000.0)
 ```
+
+## Evaluation set
+
+`examples/eval_cases.json` has hand-written claim cases over the synthetic
+fixtures: grounded claims, a stale pre-amendment value, a fact claimed before
+its filing date, a wrong value, and a paraphrased quote. Run them with:
+
+```powershell
+python examples/evaluate.py
+```
+
+The script prints each case and exits non-zero if a verdict differs from
+`expected_grounded`; all 7 cases match on the committed fixtures. Each case's
+`as_of` date filters the XBRL facts, and every quote is checked against the
+same filing excerpt.
 
 ## Rules
 
@@ -111,6 +150,9 @@ quote inside Item 7: True
   yields duplicate sections in document order.
 - `find_quote` requires a non-empty text and quote. It does not normalize case,
   punctuation or curly quotes.
+- `verify_claim` compares the claim value exactly with the reported float and
+  lists every problem it finds. Without `as_of`, two filings reporting the same
+  period raise the same ambiguity error as `find_fact`.
 
 ## Tests
 
@@ -126,7 +168,9 @@ output, ambiguity when `start` is omitted, and input validation for
 entities, script/style removal, table cells, section headings, bodies and
 validation. Quote tests cover line wraps, tabs, CRLF endings, line numbers,
 exact offsets, missing quotes, case and punctuation sensitivity, and input
-validation.
+validation. Claim tests cover grounded claims, point-in-time values, missing
+facts and quotes, value mismatches, combined problems, validation, and the
+evaluation cases.
 
 ## Limitations
 
@@ -136,5 +180,8 @@ validation.
   layout and table structure are lost beyond line breaks and cell spaces.
 - Section splitting needs the Item title on the heading line; table-of-contents
   entries that look like headings can show up as sections.
-- LLM extraction and an evaluation dataset are not built yet.
-- Values are stored as floats, not exact decimals.
+- LLM extraction is not built yet. The evaluation set in
+  `examples/eval_cases.json` is hand-written over the synthetic fixtures, not
+  public filings.
+- Values are stored as floats, not exact decimals, and claim values are
+  compared without a tolerance.

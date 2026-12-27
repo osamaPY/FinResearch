@@ -4,11 +4,13 @@ import json
 from pathlib import Path
 
 from finresearch import (
+    Claim,
     facts_as_of,
     find_fact,
     find_quote,
     load_companyfacts,
     split_sections,
+    verify_claim,
 )
 
 
@@ -67,6 +69,28 @@ def main():
     print(f"sections: {summary}")
     mdna = next(s for s in sections if s.item == "7")
     print(f"quote inside Item 7: {find_quote(mdna.text, quote) is not None}")
+
+    revenue_quote = (
+        "Revenue for fiscal 2022 was restated from $950 million to $940 million."
+    )
+    claim = Claim(
+        concept="Revenues",
+        start="2022-01-01",
+        end="2022-12-31",
+        value=940_000_000,
+        quote=revenue_quote,
+    )
+    check = verify_claim(facts, filing, claim, as_of="2023-06-01")
+    print(f"claim grounded: {check.ok}, quote on line {check.quote_location.line}")
+    stale = Claim(
+        concept="Revenues",
+        start="2022-01-01",
+        end="2022-12-31",
+        value=950_000_000,
+        quote=revenue_quote,
+    )
+    check = verify_claim(facts, filing, stale, as_of="2023-06-01")
+    print(f"stale claim: {check.ok} ({check.problems[0]})")
 
 
 if __name__ == "__main__":
