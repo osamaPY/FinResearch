@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinResearch demo</title>
+<style>
+body { max-width: 760px; margin: 2rem auto; padding: 0 1rem;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5; color: #111; background: #fff; }
+h1 { font-size: 1.6rem; font-weight: 600; }
+h2 { font-size: 1.2rem; font-weight: 600; margin-top: 2rem; }
+table { border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+th, td { border: 1px solid #bbb; padding: 0.3rem 0.6rem;
+  text-align: left; vertical-align: top; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
+</style>
+</head>
+<body>
+<h1>FinResearch demo</h1>
+<p>This page runs the library over the synthetic fixtures in
+<code>examples/</code>: a made-up company, Example Manufacturing Inc. (CIK 9999999), with a 2022 10-K, a
+2023 10-K/A that restates 2022 revenue, a Q1 2023 10-Q, and a short filing
+excerpt. The data is not from a real filing. Regenerate the page with
+<code>python reports/build_report.py</code>.</p>
+
+<h2>Point-in-time facts</h2>
+<p>Selecting facts as of a date drops anything filed later, so an amendment
+cannot leak into an earlier snapshot. The same lookup sees
+950,000,000 before the 10-K/A and
+940,000,000 after it.</p>
+<table>
+<thead><tr><th>as of</th><th>facts known</th><th>FY2022 revenue</th><th>form</th><th>filed</th></tr></thead>
+<tbody>
+<tr><td>2023-03-01</td><td>4</td><td>950,000,000</td><td>10-K</td><td>2023-02-15</td></tr>
+<tr><td>2023-06-01</td><td>5</td><td>940,000,000</td><td>10-K/A</td><td>2023-05-01</td></tr>
+</tbody>
+</table>
+
+<h2>Extracted claims</h2>
+<p>Rule-based extraction matches dollar amounts in the filing text to reported
+USD facts known on the same date. The excerpt sentence mentions both figures,
+so the extracted value depends on the as-of date.</p>
+<table>
+<thead><tr><th>as of</th><th>metric</th><th>period</th><th>value</th><th>quote</th></tr></thead>
+<tbody>
+<tr><td>2023-03-01</td><td>Revenues</td><td>2022-01-01..2022-12-31</td><td>950,000,000</td><td>Revenue for fiscal 2022 was restated from $950 million to $940 million.</td></tr>
+<tr><td>2023-03-01</td><td>CashAndCashEquivalentsAtCarryingValue</td><td>2022-12-31</td><td>120,000,000</td><td>Cash and cash equivalents were $120 million at December 31, 2022.</td></tr>
+<tr><td>2023-06-01</td><td>Revenues</td><td>2022-01-01..2022-12-31</td><td>940,000,000</td><td>Revenue for fiscal 2022 was restated from $950 million to $940 million.</td></tr>
+<tr><td>2023-06-01</td><td>CashAndCashEquivalentsAtCarryingValue</td><td>2022-12-31</td><td>120,000,000</td><td>Cash and cash equivalents were $120 million at December 31, 2022.</td></tr>
+</tbody>
+</table>
+
+<h2>Claim checks</h2>
+<p>Each hand-written evaluation case checks a claimed value and quote against
+the facts and filing text. 7/7 cases matched their
+expected verdict: 3 grounded and 4 rejected.</p>
+<table>
+<thead><tr><th>case</th><th>as of</th><th>metric</th><th>claimed value</th><th>verdict</th><th>quote line</th></tr></thead>
+<tbody>
+<tr><td>revenue_fy2022_before_amendment</td><td>2023-03-01</td><td>Revenues</td><td>950,000,000</td><td>grounded</td><td>7</td></tr>
+<tr><td>revenue_fy2022_after_amendment</td><td>2023-06-01</td><td>Revenues</td><td>940,000,000</td><td>grounded</td><td>7</td></tr>
+<tr><td>revenue_stale_value_after_amendment</td><td>2023-06-01</td><td>Revenues</td><td>950,000,000</td><td>value 950000000 does not match reported value 940000000.0</td><td>7</td></tr>
+<tr><td>revenue_before_first_filing</td><td>2023-02-01</td><td>Revenues</td><td>950,000,000</td><td>no us-gaap:Revenues USD fact for 2022-01-01..2022-12-31 as of 2023-02-01</td><td>7</td></tr>
+<tr><td>cash_fy2022</td><td>2023-06-01</td><td>CashAndCashEquivalentsAtCarryingValue</td><td>120,000,000</td><td>grounded</td><td>9</td></tr>
+<tr><td>cash_wrong_value</td><td>2023-06-01</td><td>CashAndCashEquivalentsAtCarryingValue</td><td>105,000,000</td><td>value 105000000 does not match reported value 120000000.0</td><td>9</td></tr>
+<tr><td>cash_paraphrased_quote</td><td>2023-06-01</td><td>CashAndCashEquivalentsAtCarryingValue</td><td>120,000,000</td><td>quote not found in filing text</td><td>not found</td></tr>
+</tbody>
+</table>
+
+<h2>Filing sections</h2>
+<p>The excerpt splits into Item sections by heading lines.</p>
+<table>
+<thead><tr><th>item</th><th>title</th><th>characters</th></tr></thead>
+<tbody>
+<tr><td>7</td><td>MANAGEMENT&#x27;S DISCUSSION AND ANALYSIS</td><td>237</td></tr>
+<tr><td>1A</td><td>RISK FACTORS</td><td>130</td></tr>
+</tbody>
+</table>
+
+<h2>Notes</h2>
+<ul>
+<li>The fixtures are synthetic and committed to the repo; nothing is downloaded
+from SEC EDGAR.</li>
+<li>Extraction is rule-based: it only matches exact USD fact values for
+<code>$</code> amounts with full scale words, so rounded prose figures are
+missed.</li>
+<li>Claim values are compared exactly with the reported float, without a
+tolerance.</li>
+</ul>
+</body>
+</html>
