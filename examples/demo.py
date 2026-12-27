@@ -5,6 +5,7 @@ from pathlib import Path
 
 from finresearch import (
     Claim,
+    extract_claims,
     facts_as_of,
     find_fact,
     find_quote,
@@ -69,6 +70,13 @@ def main():
     print(f"sections: {summary}")
     mdna = next(s for s in sections if s.item == "7")
     print(f"quote inside Item 7: {find_quote(mdna.text, quote) is not None}")
+
+    for as_of in ("2023-03-01", "2023-06-01"):
+        extracted = extract_claims(facts, filing, as_of=as_of)
+        summary = "; ".join(
+            f"{claim.concept} {claim.value:,.0f}" for claim in extracted
+        )
+        print(f"extracted as of {as_of}: {summary}")
 
     revenue_quote = (
         "Revenue for fiscal 2022 was restated from $950 million to $940 million."

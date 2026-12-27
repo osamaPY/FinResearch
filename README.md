@@ -4,7 +4,8 @@ Small Python tools for grounding financial numbers in SEC filings. The package
 reads SEC XBRL company facts JSON, selects facts as they were known on a given
 date so a later amendment does not leak into an earlier snapshot, turns filing
 HTML into plain text with Item sections, locates quoted citations in that text,
-and checks an extracted claim (a metric value plus its quote) against both.
+checks an extracted claim (a metric value plus its quote) against both, and
+pulls claim candidates from sentences whose dollar amount matches a fact.
 
 ## What it does
 
@@ -33,13 +34,17 @@ and checks an extracted claim (a metric value plus its quote) against both.
   text. Use `start=None` for instant facts such as balance sheet balances.
   The result is a `ClaimCheck` with the matched `Fact`, the `QuoteLocation`,
   and a tuple of problems; `ok` is true when there are none.
+- `extract_claims(facts, text, as_of=...)` finds sentences with dollar amounts
+  (`$940 million`, `$1.2 billion`) that equal a reported USD fact and returns
+  `Claim` records with the sentence as the quote. It uses the facts known on
+  `as_of`, or the latest filing per period when `as_of` is omitted.
 
 ## Install
 
 Python 3.10+, no runtime dependencies.
 
 ```powershell
-pip install "finresearch @ git+https://github.com/osamaPY/FinResearch.git@v0.3.0"
+pip install "finresearch @ git+https://github.com/osamaPY/FinResearch.git@v0.4.0"
 ```
 
 For development:
@@ -62,6 +67,7 @@ from pathlib import Path
 
 from finresearch import (
     Claim,
+    extract_claims,
     facts_as_of,
     find_fact,
     load_companyfacts,
@@ -94,6 +100,10 @@ for section in split_sections(filing):
 # 7 MANAGEMENT'S DISCUSSION AND ANALYSIS 237
 # 1A RISK FACTORS 130
 
+claims = extract_claims(facts, filing, as_of="2023-06-01")
+print([(c.concept, c.value) for c in claims])
+# [('Revenues', 940000000.0), ('CashAndCashEquivalentsAtCarryingValue', 120000000.0)]
+
 claim = Claim(
     concept="Revenues",
     start="2022-01-01",
@@ -117,6 +127,8 @@ quote found on line 9 at offset 320
 paraphrased quote: None
 sections: Item 7 (MANAGEMENT'S DISCUSSION AND ANALYSIS), Item 1A (RISK FACTORS)
 quote inside Item 7: True
+extracted as of 2023-03-01: Revenues 950,000,000; CashAndCashEquivalentsAtCarryingValue 120,000,000
+extracted as of 2023-06-01: Revenues 940,000,000; CashAndCashEquivalentsAtCarryingValue 120,000,000
 claim grounded: True, quote on line 7
 stale claim: False (value 950000000 does not match reported value 940000000.0)
 ```
@@ -153,6 +165,9 @@ same filing excerpt.
 - `verify_claim` compares the claim value exactly with the reported float and
   lists every problem it finds. Without `as_of`, two filings reporting the same
   period raise the same ambiguity error as `find_fact`.
+- `extract_claims` only matches exact USD fact values. Blank lines separate
+  paragraphs and sentences split at `.`, `!` or `?` followed by whitespace, so
+  abbreviations like `Inc.` split a sentence.
 
 ## Tests
 
@@ -170,7 +185,8 @@ validation. Quote tests cover line wraps, tabs, CRLF endings, line numbers,
 exact offsets, missing quotes, case and punctuation sensitivity, and input
 validation. Claim tests cover grounded claims, point-in-time values, missing
 facts and quotes, value mismatches, combined problems, validation, and the
-evaluation cases.
+evaluation cases. Extraction tests cover point-in-time selection, amount
+formats, unit filtering, duplicate handling, wrapped lines, and validation.
 
 ## Limitations
 
@@ -180,7 +196,10 @@ evaluation cases.
   layout and table structure are lost beyond line breaks and cell spaces.
 - Section splitting needs the Item title on the heading line; table-of-contents
   entries that look like headings can show up as sections.
-- LLM extraction is not built yet. The evaluation set in
+- `extract_claims` is a rule-based matcher, not an LLM extractor. It only
+  parses `$` amounts with full scale words (`thousand`, `million`, `billion`,
+  `trillion`) and only matches them to USD facts with an identical value, so
+  rounded prose figures and other units are missed. The evaluation set in
   `examples/eval_cases.json` is hand-written over the synthetic fixtures, not
   public filings.
 - Values are stored as floats, not exact decimals, and claim values are
