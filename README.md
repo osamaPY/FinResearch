@@ -2,8 +2,9 @@
 
 Small Python tools for grounding financial numbers in SEC filings. The package
 reads SEC XBRL company facts JSON, selects facts as they were known on a given
-date so a later amendment does not leak into an earlier snapshot, and locates
-quoted citations in filing text.
+date so a later amendment does not leak into an earlier snapshot, turns filing
+HTML into plain text with Item sections, and locates quoted citations in that
+text.
 
 ## What it does
 
@@ -17,6 +18,12 @@ quoted citations in filing text.
   looks up one fact. Pass `start` to choose a duration period or `start=None`
   for instant facts. If several start dates match and `start` is omitted, it
   raises `ValueError` instead of guessing.
+- `html_to_text(html)` converts filing HTML to plain text. Block tags become
+  line breaks, `<br>` ends a line, table cells are space separated, script and
+  style contents are dropped, and whitespace runs collapse to one space.
+- `split_sections(text)` splits filing text into `Section(item, title, text)`
+  records in document order. A heading is a line starting with `Item <number>`
+  followed by `.` or `:` and a title on the same line.
 - `find_quote(text, quote)` checks that a quote appears in filing text and
   returns a `QuoteLocation(start, end, line)` or `None`. Whitespace is
   collapsed, so line wraps and extra spaces do not break a match; case and
@@ -27,7 +34,7 @@ quoted citations in filing text.
 Python 3.10+, no runtime dependencies.
 
 ```powershell
-pip install "finresearch @ git+https://github.com/osamaPY/FinResearch.git@v0.1.0"
+pip install "finresearch @ git+https://github.com/osamaPY/FinResearch.git@v0.2.0"
 ```
 
 For development:
@@ -48,7 +55,7 @@ python examples/demo.py
 import json
 from pathlib import Path
 
-from finresearch import facts_as_of, find_fact, load_companyfacts
+from finresearch import facts_as_of, find_fact, load_companyfacts, split_sections
 
 data = json.loads(Path("examples/companyfacts.json").read_text(encoding="utf-8"))
 facts = load_companyfacts(data)
@@ -69,6 +76,11 @@ found = find_quote(
     "Cash and cash equivalents were $120 million at December 31, 2022.",
 )
 print(found.line, found.start, found.end)  # 9 320 385
+
+for section in split_sections(filing):
+    print(section.item, section.title, len(section.text))
+# 7 MANAGEMENT'S DISCUSSION AND ANALYSIS 237
+# 1A RISK FACTORS 130
 ```
 
 `python examples/demo.py` prints:
@@ -81,6 +93,8 @@ Q1 2023 revenue: 240,000,000
 cash at 2022-12-31: 120,000,000
 quote found on line 9 at offset 320
 paraphrased quote: None
+sections: Item 7 (MANAGEMENT'S DISCUSSION AND ANALYSIS), Item 1A (RISK FACTORS)
+quote inside Item 7: True
 ```
 
 ## Rules
@@ -91,6 +105,10 @@ paraphrased quote: None
   period. Two facts with the same `filed` and `accession` but different values
   raise `ValueError`.
 - `find_fact` returns `None` when nothing matches.
+- `split_sections` ignores text before the first heading. A section with no
+  body has `text=""`, and a line where an Item is referenced mid-sentence is
+  not a heading. A table of contents that repeats headings on their own lines
+  yields duplicate sections in document order.
 - `find_quote` requires a non-empty text and quote. It does not normalize case,
   punctuation or curly quotes.
 
@@ -104,16 +122,19 @@ The suite covers parsing and validation of the companyfacts shape (including
 error paths), date handling, period keys, filtering by filing date, amendment
 override, same-day accession tie-breaking, conflicting duplicates, sorted
 output, ambiguity when `start` is omitted, and input validation for
-`find_fact`. Quote tests cover line wraps, tabs, CRLF endings, line numbers,
+`find_fact`. Filing tests cover HTML block and inline tags, line breaks,
+entities, script/style removal, table cells, section headings, bodies and
+validation. Quote tests cover line wraps, tabs, CRLF endings, line numbers,
 exact offsets, missing quotes, case and punctuation sensitivity, and input
 validation.
 
 ## Limitations
 
 - The package does not download from SEC EDGAR. You pass a parsed
-  `companyfacts` JSON object from a file you already have.
-- Only XBRL company facts are handled. Filing text, section extraction,
-  section extraction, LLM extraction and an evaluation dataset are not built
-  yet. Quote lookup expects plain text; the package does not convert filing
-  HTML to text.
+  `companyfacts` JSON object or filing HTML/text from a file you already have.
+- `html_to_text` is a basic tag-to-text conversion, not a full HTML renderer:
+  layout and table structure are lost beyond line breaks and cell spaces.
+- Section splitting needs the Item title on the heading line; table-of-contents
+  entries that look like headings can show up as sections.
+- LLM extraction and an evaluation dataset are not built yet.
 - Values are stored as floats, not exact decimals.

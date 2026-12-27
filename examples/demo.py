@@ -3,7 +3,13 @@
 import json
 from pathlib import Path
 
-from finresearch import facts_as_of, find_fact, find_quote, load_companyfacts
+from finresearch import (
+    facts_as_of,
+    find_fact,
+    find_quote,
+    load_companyfacts,
+    split_sections,
+)
 
 
 def main():
@@ -55,6 +61,12 @@ def main():
     print(f"quote found on line {found.line} at offset {found.start}")
     missing = find_quote(filing, "Revenue for fiscal 2022 was $940 million.")
     print(f"paraphrased quote: {missing}")
+
+    sections = split_sections(filing)
+    summary = ", ".join(f"Item {s.item} ({s.title})" for s in sections)
+    print(f"sections: {summary}")
+    mdna = next(s for s in sections if s.item == "7")
+    print(f"quote inside Item 7: {find_quote(mdna.text, quote) is not None}")
 
 
 if __name__ == "__main__":
