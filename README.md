@@ -1,9 +1,9 @@
 # FinResearch
 
-Small Python tools for grounding financial numbers in SEC filings. Right now
-the package reads SEC XBRL company facts JSON and selects facts as they were
-known on a given date, so a later amendment does not leak into an earlier
-snapshot.
+Small Python tools for grounding financial numbers in SEC filings. The package
+reads SEC XBRL company facts JSON, selects facts as they were known on a given
+date so a later amendment does not leak into an earlier snapshot, and locates
+quoted citations in filing text.
 
 ## What it does
 
@@ -17,6 +17,10 @@ snapshot.
   looks up one fact. Pass `start` to choose a duration period or `start=None`
   for instant facts. If several start dates match and `start` is omitted, it
   raises `ValueError` instead of guessing.
+- `find_quote(text, quote)` checks that a quote appears in filing text and
+  returns a `QuoteLocation(start, end, line)` or `None`. Whitespace is
+  collapsed, so line wraps and extra spaces do not break a match; case and
+  punctuation must match. The first occurrence is returned.
 
 ## Install
 
@@ -58,6 +62,13 @@ after = find_fact(
 print(before.value, before.form)  # 950000000.0 10-K
 print(after.value, after.form)    # 940000000.0 10-K/A
 print(len(facts_as_of(facts, "2023-06-01")))  # 5
+
+filing = Path("examples/filing_excerpt.txt").read_text(encoding="utf-8")
+found = find_quote(
+    filing,
+    "Cash and cash equivalents were $120 million at December 31, 2022.",
+)
+print(found.line, found.start, found.end)  # 9 320 385
 ```
 
 `python examples/demo.py` prints:
@@ -68,6 +79,8 @@ loaded 6 facts for Example Manufacturing Inc. (CIK 9999999)
 2023-06-01: 5 facts, FY2022 revenue 940,000,000 (10-K/A, filed 2023-05-01)
 Q1 2023 revenue: 240,000,000
 cash at 2022-12-31: 120,000,000
+quote found on line 9 at offset 320
+paraphrased quote: None
 ```
 
 ## Rules
@@ -78,6 +91,8 @@ cash at 2022-12-31: 120,000,000
   period. Two facts with the same `filed` and `accession` but different values
   raise `ValueError`.
 - `find_fact` returns `None` when nothing matches.
+- `find_quote` requires a non-empty text and quote. It does not normalize case,
+  punctuation or curly quotes.
 
 ## Tests
 
@@ -89,12 +104,16 @@ The suite covers parsing and validation of the companyfacts shape (including
 error paths), date handling, period keys, filtering by filing date, amendment
 override, same-day accession tie-breaking, conflicting duplicates, sorted
 output, ambiguity when `start` is omitted, and input validation for
-`find_fact`.
+`find_fact`. Quote tests cover line wraps, tabs, CRLF endings, line numbers,
+exact offsets, missing quotes, case and punctuation sensitivity, and input
+validation.
 
 ## Limitations
 
 - The package does not download from SEC EDGAR. You pass a parsed
   `companyfacts` JSON object from a file you already have.
 - Only XBRL company facts are handled. Filing text, section extraction,
-  citation checks, LLM extraction and an evaluation dataset are not built yet.
+  section extraction, LLM extraction and an evaluation dataset are not built
+  yet. Quote lookup expects plain text; the package does not convert filing
+  HTML to text.
 - Values are stored as floats, not exact decimals.
