@@ -1,5 +1,7 @@
 # FinResearch
 
+Live demo: <https://osamapy.github.io/FinResearch/>
+
 Small Python tools for grounding financial numbers in SEC filings. The package
 reads SEC XBRL company facts JSON, selects facts as they were known on a given
 date so a later amendment does not leak into an earlier snapshot, turns filing
@@ -44,7 +46,7 @@ pulls claim candidates from sentences whose dollar amount matches a fact.
 Python 3.10+, no runtime dependencies.
 
 ```powershell
-pip install "finresearch @ git+https://github.com/osamaPY/FinResearch.git@v0.4.0"
+pip install "finresearch @ git+https://github.com/osamaPY/FinResearch.git@v0.5.0"
 ```
 
 For development:
@@ -148,6 +150,20 @@ The script prints each case and exits non-zero if a verdict differs from
 `as_of` date filters the XBRL facts, and every quote is checked against the
 same filing excerpt.
 
+## Demo page
+
+`reports/build_report.py` runs the library over the synthetic fixtures and
+writes a self-contained page to `docs/index.html`. It shows the point-in-time
+facts before and after the amendment, extracted claims for both dates, the
+evaluation case verdicts, and the filing sections.
+
+```powershell
+python reports/build_report.py
+```
+
+The page is plain HTML with no external assets. A test checks that the
+committed `docs/index.html` matches the generator output.
+
 ## Rules
 
 - Dates must be `YYYY-MM-DD`. A duration fact needs `start <= end`; an instant
@@ -187,6 +203,8 @@ validation. Claim tests cover grounded claims, point-in-time values, missing
 facts and quotes, value mismatches, combined problems, validation, and the
 evaluation cases. Extraction tests cover point-in-time selection, amount
 formats, unit filtering, duplicate handling, wrapped lines, and validation.
+Report tests cover snapshot selection, case verdicts, HTML escaping, the
+self-contained page, and freshness of the committed page.
 
 ## Limitations
 
