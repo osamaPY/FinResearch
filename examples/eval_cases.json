@@ -1,0 +1,82 @@
+{
+  "description": "Hand-written claim cases over the synthetic fixtures. Grounded cases should pass; the others should fail with the listed problem.",
+  "cases": [
+    {
+      "id": "revenue_fy2022_before_amendment",
+      "as_of": "2023-03-01",
+      "concept": "Revenues",
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "unit": "USD",
+      "value": 950000000,
+      "quote": "Revenue for fiscal 2022 was restated from $950 million to $940 million.",
+      "expected_grounded": true
+    },
+    {
+      "id": "revenue_fy2022_after_amendment",
+      "as_of": "2023-06-01",
+      "concept": "Revenues",
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "unit": "USD",
+      "value": 940000000,
+      "quote": "Revenue for fiscal 2022 was restated from $950 million to $940 million.",
+      "expected_grounded": true
+    },
+    {
+      "id": "revenue_stale_value_after_amendment",
+      "as_of": "2023-06-01",
+      "concept": "Revenues",
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "unit": "USD",
+      "value": 950000000,
+      "quote": "Revenue for fiscal 2022 was restated from $950 million to $940 million.",
+      "expected_grounded": false
+    },
+    {
+      "id": "revenue_before_first_filing",
+      "as_of": "2023-02-01",
+      "concept": "Revenues",
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "unit": "USD",
+      "value": 950000000,
+      "quote": "Revenue for fiscal 2022 was restated from $950 million to $940 million.",
+      "expected_grounded": false
+    },
+    {
+      "id": "cash_fy2022",
+      "as_of": "2023-06-01",
+      "concept": "CashAndCashEquivalentsAtCarryingValue",
+      "start": null,
+      "end": "2022-12-31",
+      "unit": "USD",
+      "value": 120000000,
+      "quote": "Cash and cash equivalents were $120 million at December 31, 2022.",
+      "expected_grounded": true
+    },
+    {
+      "id": "cash_wrong_value",
+      "as_of": "2023-06-01",
+      "concept": "CashAndCashEquivalentsAtCarryingValue",
+      "start": null,
+      "end": "2022-12-31",
+      "unit": "USD",
+      "value": 105000000,
+      "quote": "Cash and cash equivalents were $120 million at December 31, 2022.",
+      "expected_grounded": false
+    },
+    {
+      "id": "cash_paraphrased_quote",
+      "as_of": "2023-06-01",
+      "concept": "CashAndCashEquivalentsAtCarryingValue",
+      "start": null,
+      "end": "2022-12-31",
+      "unit": "USD",
+      "value": 120000000,
+      "quote": "Cash and cash equivalents were $120 million at year end.",
+      "expected_grounded": false
+    }
+  ]
+}
