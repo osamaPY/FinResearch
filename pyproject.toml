@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "finresearch"
 version = "0.1.0"
-description = "Point-in-time XBRL company facts from SEC filings"
+description = "Point-in-time XBRL company facts and quote citations from SEC filings"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

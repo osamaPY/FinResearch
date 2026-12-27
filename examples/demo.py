@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from finresearch import facts_as_of, find_fact, load_companyfacts
+from finresearch import facts_as_of, find_fact, find_quote, load_companyfacts
 
 
 def main():
@@ -44,6 +44,17 @@ def main():
         as_of="2023-06-01",
     )
     print(f"cash at 2022-12-31: {cash.value:,.0f}")
+
+    filing = (Path(__file__).parent / "filing_excerpt.txt").read_text(
+        encoding="utf-8"
+    )
+    quote = (
+        "Cash and cash equivalents were $120 million at December 31, 2022."
+    )
+    found = find_quote(filing, quote)
+    print(f"quote found on line {found.line} at offset {found.start}")
+    missing = find_quote(filing, "Revenue for fiscal 2022 was $940 million.")
+    print(f"paraphrased quote: {missing}")
 
 
 if __name__ == "__main__":
