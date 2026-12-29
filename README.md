@@ -46,7 +46,7 @@ pulls claim candidates from sentences whose dollar amount matches a fact.
 Python 3.10+, no runtime dependencies.
 
 ```powershell
-pip install "finresearch @ git+https://github.com/osamaPY/FinResearch.git@v0.5.0"
+pip install "finresearch @ git+https://github.com/osamaPY/FinResearch.git@v0.5.1"
 ```
 
 For development:
