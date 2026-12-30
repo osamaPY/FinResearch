@@ -124,6 +124,7 @@ def test_rejects_bad_top_level(data):
         {"val": True},
         {"val": float("nan")},
         {"val": float("inf")},
+        pytest.param({"val": 10**400}, id="oversized-int"),
         {"end": "2022-12-31T00:00:00"},
         {"end": "2022-02-30"},
         {"end": None},
