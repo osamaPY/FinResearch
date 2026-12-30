@@ -6,7 +6,7 @@ from .extraction import extract_claims
 from .filings import Section, html_to_text, split_sections
 from .xbrl import Fact, facts_as_of, find_fact, load_companyfacts
 
-__version__ = "0.5.1"
+__version__ = "0.5.2"
 
 __all__ = [
     "Claim",

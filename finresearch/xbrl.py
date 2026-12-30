@@ -115,11 +115,15 @@ def load_companyfacts(data: object) -> list[Fact]:
                     if not isinstance(entry, dict):
                         raise ValueError(f"{where}: expected an object")
                     value = entry.get("val")
-                    if (
-                        isinstance(value, bool)
-                        or not isinstance(value, (int, float))
-                        or not math.isfinite(value)
-                    ):
+                    if isinstance(value, bool) or not isinstance(value, (int, float)):
+                        raise ValueError(f"{where}.val: expected a finite number")
+                    try:
+                        number = float(value)
+                    except OverflowError:
+                        raise ValueError(
+                            f"{where}.val: expected a finite number"
+                        ) from None
+                    if not math.isfinite(number):
                         raise ValueError(f"{where}.val: expected a finite number")
                     end = _parse_date(entry.get("end"), f"{where}.end")
                     start = None
@@ -141,7 +145,7 @@ def load_companyfacts(data: object) -> list[Fact]:
                             taxonomy=taxonomy,
                             concept=concept,
                             unit=unit,
-                            value=float(value),
+                            value=number,
                             start=start,
                             end=end,
                             fiscal_year=fiscal_year,
